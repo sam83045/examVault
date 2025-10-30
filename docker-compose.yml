@@ -1,0 +1,112 @@
+services:
+  # -------------------------------------------------------------------
+  # 1. Ollama LLM Inference Service (GPU Enabled)
+  #    The core component for AI inference and dynamic model switching.
+  # -------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: examvault_ollama
+    # Ollama needs access to the NVIDIA GPU runtime for acceleration
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    
+    # Expose the standard Ollama port for the backend service to reach it
+    ports:
+      - "11434:11434"
+    
+    # Store Ollama data (models, custom models) persistently
+    volumes:
+      - ollama_data:/root/.ollama
+    
+    # Command executes model pulling dynamically based on .env and then runs the server
+    command: >
+      /bin/sh -c "
+      if [ -z \"$$LLM_MODEL_NAME\" ]; then
+          echo \"LLM_MODEL_NAME environment variable not set. Running Ollama without pre-pull.\";
+      else
+          echo \"Pulling required LLM: $$LLM_MODEL_NAME...\"; 
+          ollama pull $$LLM_MODEL_NAME;
+      fi &&
+      ollama serve"
+    
+    # Load environment variables (LLM_MODEL_NAME) from the project root's .env file
+    env_file:
+      - .env
+
+  # -------------------------------------------------------------------
+  # 2. PostgreSQL Database Service
+  #    Persistent storage for question bank data.
+  # -------------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: examvault_postgres
+    # Set credentials from the .env file
+    env_file:
+      - .env
+    
+    # Persistent storage for the database data
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    
+    # Healthcheck ensures the backend waits until Postgres is truly ready
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # -------------------------------------------------------------------
+  # 3. Python Backend API Service
+  #    The core orchestration layer, depends on other services.
+  # -------------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: examvault_backend
+    
+    # Set the required ports for the API
+    ports:
+      - "8000:8000"
+    
+    # Ensures the backend waits for the database and LLM service
+    # With the healthcheck on postgres, this is now much more reliable.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+      
+    # Load environment variables
+    env_file:
+      - .env
+
+    # Explicitly pass environment variables for inter-service communication
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      OLLAMA_HOST: ollama # The backend will connect to ollama using this hostname
+    
+    # Mount local code for fast development iteration
+    volumes:
+      - .:/app
+    
+    # The default command is set in the Dockerfile
+
+# -------------------------------------------------------------------
+# Define Volumes for Persistence
+# -------------------------------------------------------------------
+volumes:
+  ollama_data:
+  postgres_data:

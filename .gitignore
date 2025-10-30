@@ -1,0 +1,43 @@
+# --- General Operating System Files ---
+.DS_Store
+Thumbs.db
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyd
+*.so
+.venv
+venv/
+env/
+pip-log.txt
+.mypy_cache/
+.pytest_cache/
+.tox/
+
+# --- Docker ---
+# Ignore build context files, volumes, and sensitive files
+*.log
+volumes/
+secrets/
+
+# --- IDE and Editor Files ---
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Project Specific & Sensitive Files ---
+# Configuration and Environment
+.env
+.env.*
+
+# Data and Artifacts (Should not be version controlled)
+/data/
+/media/
+/static/generated_pdfs/
+/db_data/
+*.sqlite3
+
+# LLM/Ollama persistent data
+ollama_data/

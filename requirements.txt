@@ -1,0 +1,30 @@
+# Core Frameworks
+
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+
+# Database
+
+psycopg2-binary
+SQLAlchemy
+alembic
+
+# LLM Interaction
+
+requests  # For basic HTTP requests to Ollama
+
+# or a specific Ollama client if we choose to use one later
+
+# OCR
+
+# We will install Tesseract/OCR tools inside a separate service container later,
+
+# but we may need a Python wrapper here.
+
+# python-tesseract (or similar wrapper)
+
+# Utilities
+
+Pillow
